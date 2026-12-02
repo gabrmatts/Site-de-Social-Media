@@ -34,6 +34,15 @@
 
 <body>
 
+    <!-- ABERTURA: a logo é escrita letra por letra (CSS no final do style.css + src/js/intro.js) -->
+    <div class="intro" id="intro" aria-hidden="true">
+        <div class="intro__logo" id="introLogo">
+            <img class="intro__mark" fetchpriority="high" decoding="async" src="img/logo-the-gomes-branco.png" alt="">
+            <span class="intro__caret"></span>
+        </div>
+        <span class="intro__skip">Clique para pular</span>
+    </div>
+
     <!-- Ícones reutilizáveis (definidos uma única vez) -->
     <svg class="sprite" aria-hidden="true" focusable="false">
         <symbol id="i-arrow" viewBox="0 0 24 24">
@@ -810,8 +819,9 @@
         </div>
     </div>
 
+    <script src="src/js/intro.js" defer></script>
     <script src="src/js/main.js" defer></script>
     <script src="src/js/animations.js" defer></script>
 </body>
 
-</html> 
+</html>
