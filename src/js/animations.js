@@ -176,6 +176,71 @@
     }));
   }
 
+  /* ---------- Marca d'água do CTA desliza para o lado conforme a rolagem ---------- */
+  function initSideDrift() {
+    const mark = document.querySelector('.cta-watermark');
+    const sec = mark && mark.closest('.cta');
+    if (!sec || reduceMotion || !('IntersectionObserver' in window)) return;
+    let visible = false, ticking = false;
+
+    function update() {
+      ticking = false;
+      const r = sec.getBoundingClientRect(), vh = window.innerHeight;
+      const p = Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height)));   // 0 = entrando, 1 = saindo
+      const x = (0.5 - p) * Math.min(window.innerWidth * 0.5, 520);         // direita → esquerda
+      mark.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), -50%)`;
+    }
+    function onScroll() { if (visible && !ticking) { ticking = true; requestAnimationFrame(update); } }
+
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) onScroll(); }).observe(sec);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+  }
+
+  /* ---------- Faixa gigante do rodapé: corre para o lado com a rolagem ---------- */
+  function initMarquee() {
+    const wrap = document.querySelector('.footer-marquee');
+    const rows = wrap ? $$('.fm-row', wrap) : [];
+    if (!rows.length) return;
+    let widths = [], offset = 0, lastY = window.scrollY, last = 0, raf = 0, visible = false;
+
+    function build() {
+      widths = rows.map((row) => {
+        const unit = row.firstElementChild;
+        $$('.fm-clone', row).forEach((c) => c.remove());
+        const uw = unit.getBoundingClientRect().width || 1;
+        const need = Math.ceil((window.innerWidth * 1.6) / uw) + 1;
+        for (let i = 0; i < need; i++) {
+          const c = unit.cloneNode(true); c.classList.add('fm-clone'); row.appendChild(c);
+        }
+        return uw;
+      });
+      paint();
+    }
+    function paint() {
+      rows.forEach((row, i) => {
+        const w = widths[i] || 1, dir = i % 2 ? -1 : 1;
+        const x = (((offset * dir) % w) + w) % w;
+        row.style.transform = `translate3d(${(-x).toFixed(1)}px,0,0)`;
+      });
+    }
+    function tick(t) {
+      const dt = last ? Math.min((t - last) / 1000, 0.05) : 0; last = t;
+      const y = window.scrollY, dy = y - lastY; lastY = y;
+      offset += 38 * dt + dy * 0.55;               // desliza sozinha e acelera com a rolagem
+      paint();
+      raf = visible ? requestAnimationFrame(tick) : 0;
+    }
+
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(build);
+    window.addEventListener('resize', build, { passive: true });
+    if (reduceMotion || !('IntersectionObserver' in window)) return;
+    new IntersectionObserver(([en]) => {
+      visible = en.isIntersecting;
+      if (visible && !raf) { last = 0; lastY = window.scrollY; raf = requestAnimationFrame(tick); }
+    }, { rootMargin: '120px' }).observe(wrap);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initReveal();
     initHeroPause();
@@ -184,5 +249,7 @@
     initMagnetic();
     initTilt();
     initRipple();
+    initSideDrift();
+    initMarquee();
   });
 })();
