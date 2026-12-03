@@ -4690,8 +4690,9 @@ body::after {
 }
 
 /* =====================================================================
-   INTRO — abertura: a logo é escrita letra por letra (o JS recorta a
-   própria imagem em letras); depois a cortina sobe e revela o site
+   INTRO — a logo é escrita letra por letra (o JS recorta a própria
+   imagem em letras), ganha um brilho e VOA até o menu enquanto o fundo
+   da abertura se dissolve revelando o site
    ===================================================================== */
 .intro {
     display: none;
@@ -4704,67 +4705,79 @@ body::after {
     inset: 0;
     z-index: 4000;
     cursor: pointer;
+    /* rede de segurança: se o JS falhar, a abertura some sozinha */
+    animation: introFailsafe 0s linear 9s forwards;
+}
+
+/* o fundo é uma camada própria, para poder sumir enquanto a logo ainda voa */
+.intro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
     background:
         radial-gradient(900px 500px at 50% 45%, rgba(47, 134, 180, .22), transparent 65%),
         var(--bg, #0A3550);
-    transition: transform .95s cubic-bezier(.76, 0, .24, 1);
-    /* rede de segurança: se o JS falhar, a abertura some sozinha */
-    animation: introFailsafe 0s linear 8s forwards;
+    transition: opacity .9s ease .15s;
 }
 
 html.intro-lock {
     overflow: hidden;
 }
 
-.intro.is-leaving {
-    transform: translateY(-100%);
+html.intro-wait-logo .navbar-logo {
+    opacity: 0;
 }
 
-.intro.is-leaving .intro__logo {
+.navbar-logo {
+    transition: opacity .35s ease;
+}
+
+/* o hero espera a abertura terminar para entrar */
+html.intro-lock .hero .reveal {
+    animation-play-state: paused;
+}
+
+.intro.is-flying {
+    pointer-events: none;
+}
+
+.intro.is-flying::before {
     opacity: 0;
-    transform: translateY(-24px);
+}
+
+.intro.is-landed .intro__logo {
+    opacity: 0;
+    transition: opacity .3s ease;
+}
+
+.intro.is-fading {
+    opacity: 0;
+    transition: opacity .5s ease;
+    pointer-events: none;
 }
 
 .intro__logo {
     position: relative;
     width: clamp(220px, 40vw, 460px);
-    filter: drop-shadow(0 0 14px rgba(132, 179, 206, .35));
-    transition: opacity .45s ease, transform .6s cubic-bezier(.16, 1, .3, 1);
+    filter: drop-shadow(0 0 16px rgba(132, 179, 206, .4));
 }
 
-/* a imagem original só dá o tamanho; as letras são desenhadas por cima */
+/* a logo inteira é revelada por uma máscara de borda suave que corre da esquerda
+   para a direita (--p), como tinta aparecendo — sem recortes, funciona com letra
+   cursiva/ligada. O JS anima --p e move o cursor junto. */
+.intro__logo {
+    --p: 0%;
+}
+
 .intro__mark {
     display: block;
     width: 100%;
     height: auto;
-    visibility: hidden;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(var(--p) - 7%), transparent var(--p));
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(var(--p) - 7%), transparent var(--p));
 }
 
-.intro__piece {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    overflow: hidden;
-    animation: introCh .45s cubic-bezier(.16, 1, .3, 1) both;
-}
-
-.intro__piece img {
-    position: absolute;
-    top: 0;
-    height: 100%;
-    max-width: none;
-    /* o reset global (img{max-width:100%}) estragaria o recorte */
-}
-
-@keyframes introCh {
-    from {
-        opacity: 0;
-        transform: translateY(14%);
-        filter: blur(5px);
-    }
-}
-
-/* cursor que acompanha a escrita */
+/* cursor / "caneta" que acompanha a escrita */
 .intro__caret {
     position: absolute;
     top: -8%;
@@ -4776,11 +4789,44 @@ html.intro-lock {
     background: #84B3CE;
     box-shadow: 0 0 14px 2px rgba(132, 179, 206, .8);
     opacity: 0;
-    transition: left .12s linear, opacity .3s ease;
+    transition: opacity .3s ease;
 }
 
 .intro__caret.is-on {
     opacity: 1;
+}
+
+/* brilho que varre a logo pronta (usa a própria logo como máscara) */
+.intro__shine {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .95) 50%, transparent 62%);
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    -webkit-mask: var(--logo) center / 100% 100% no-repeat;
+    mask: var(--logo) center / 100% 100% no-repeat;
+}
+
+.intro.is-done .intro__shine {
+    animation: introShine 1.05s ease-in-out forwards;
+}
+
+@keyframes introShine {
+    0% {
+        opacity: 1;
+        background-position: 100% 0;
+    }
+
+    85% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        background-position: 0 0;
+    }
 }
 
 /* ---------- dica para pular ---------- */
@@ -4796,6 +4842,11 @@ html.intro-lock {
     color: var(--faint, #8FB0C3);
     opacity: 0;
     animation: introFade .6s ease 1s forwards;
+}
+
+.intro.is-flying .intro__skip {
+    opacity: 0;
+    animation: none;
 }
 
 @keyframes introFade {
@@ -4819,4 +4870,289 @@ html.intro-lock {
     html.intro-lock {
         overflow: auto;
     }
+}
+
+/* =====================================================================
+   ROLAGEM LATERAL — os elementos entram deslizando PARA O LADO (em vez
+   de subir de baixo). Cada tipo de bloco tem a sua direção: títulos e
+   textos vêm da esquerda, cards se alternam esquerda/direita, fotos e
+   o slider se abrem como uma cortina. A distância fica em --rx.
+   ===================================================================== */
+.reveal {
+    --rx: -80px;
+    --rs: 1;
+    transition: opacity 1s var(--ease), transform 1.1s var(--ease), filter 1s var(--ease);
+}
+
+.reveal:not(.is-visible) {
+    transform: translateX(var(--rx)) scale(var(--rs));
+}
+
+.hero .reveal:not(.is-visible) {
+    transform: none;
+}
+
+/* o topo da página também entra de lado */
+@keyframes heroIn {
+    from {
+        opacity: 0;
+        transform: translateX(-28px);
+    }
+}
+
+/* ---- títulos e blocos de texto: vêm da esquerda ---- */
+.section-head.reveal,
+.comp-text.reveal,
+.pf-cta.reveal,
+.momento-bridge.reveal {
+    --rx: -90px;
+}
+
+/* ---- grupos de cards: alternam os lados ---- */
+.service-card.reveal:nth-child(3n + 1) {
+    --rx: -110px;
+}
+
+.service-card.reveal:nth-child(3n + 2) {
+    --rx: 0px;
+    --rs: .9;
+}
+
+.service-card.reveal:nth-child(3n) {
+    --rx: 110px;
+}
+
+.momento-item.reveal:nth-child(odd) {
+    --rx: -100px;
+}
+
+.momento-item.reveal:nth-child(even) {
+    --rx: 100px;
+}
+
+.timeline-item.reveal {
+    --rx: 120px;
+}
+
+/* os 4 passos "deslizam" da direita */
+
+.pf-card.reveal:nth-child(odd) {
+    --rx: -110px;
+}
+
+.pf-card.reveal:nth-child(even) {
+    --rx: 110px;
+}
+
+/* cards: mantêm as transições de hover (sombra/fundo) e só alongam o deslize de entrada */
+.service-card.reveal,
+.timeline-item.reveal,
+.momento-item.reveal {
+    transition: opacity 1s var(--ease), filter 1s var(--ease), transform .9s var(--ease), box-shadow var(--t-mid), background var(--t-mid), border-color var(--t-mid);
+}
+
+.pf-card.reveal {
+    transition: opacity 1s var(--ease), filter 1s var(--ease), transform .9s var(--ease), box-shadow .6s var(--ease);
+}
+
+/* ---- lado direito ---- */
+.comp-cards.reveal,
+.quem-texto.reveal,
+.faq-list.reveal {
+    --rx: 100px;
+}
+
+/* ---- foto, slider e CTA final: abrem como cortina lateral ----
+   (o clip-path fica nos filhos: o elemento observado pela rolagem não pode ser recortado) */
+.quem-foto.reveal {
+    --rx: -70px;
+}
+
+.compare-slider.reveal {
+    --rx: 80px;
+}
+
+.cta-content.reveal {
+    --rx: 0px;
+}
+
+.quem-foto>*,
+.compare-frame,
+.cta-content>* {
+    transition: clip-path 1.3s var(--ease);
+}
+
+.quem-foto.reveal:not(.is-visible)>* {
+    clip-path: inset(0 100% 0 0);
+}
+
+.compare-slider.reveal:not(.is-visible) .compare-frame {
+    clip-path: inset(-60px 100% -60px -60px);
+}
+
+.cta-content.reveal:not(.is-visible)>* {
+    clip-path: inset(-20px 50% -20px 50%);
+}
+
+.quem-foto.reveal.is-visible>* {
+    clip-path: inset(-4px);
+}
+
+.compare-slider.reveal.is-visible .compare-frame {
+    clip-path: inset(-60px);
+}
+
+.cta-content.reveal.is-visible>* {
+    clip-path: inset(-20px);
+}
+
+.cta-content> :nth-child(2) {
+    transition-delay: .08s;
+}
+
+.cta-content> :nth-child(3) {
+    transition-delay: .16s;
+}
+
+.cta-content> :nth-child(4) {
+    transition-delay: .24s;
+}
+
+.cta-content> :nth-child(5) {
+    transition-delay: .32s;
+}
+
+/* celular: deslocamentos menores (evita rolagem horizontal enquanto o conteúdo ainda não entrou) */
+@media (max-width: 768px) {
+    .reveal {
+        --rx: -44px;
+    }
+
+    .service-card.reveal:nth-child(3n + 1),
+    .momento-item.reveal:nth-child(odd),
+    .pf-card.reveal:nth-child(odd) {
+        --rx: -44px;
+    }
+
+    .service-card.reveal:nth-child(3n),
+    .momento-item.reveal:nth-child(even),
+    .pf-card.reveal:nth-child(even),
+    .timeline-item.reveal,
+    .comp-cards.reveal,
+    .quem-texto.reveal,
+    .faq-list.reveal {
+        --rx: 44px;
+    }
+
+    .service-card.reveal:nth-child(3n + 2) {
+        --rx: 0px;
+    }
+}
+
+/* marca d'água do CTA: derivada pela rolagem (ver animations.js) */
+.cta-watermark {
+    will-change: transform;
+}
+
+
+/* =====================================================================
+   ANIMAÇÕES 2.0 — títulos "escritos" da esquerda para a direita (mesma
+   linguagem da abertura), entrada do hero depois da logo pousar e
+   faixa de texto gigante que corre para o lado conforme você rola
+   ===================================================================== */
+.section-head.reveal .section-title {
+    transition: clip-path 1.25s var(--ease) .12s;
+}
+
+.section-head.reveal:not(.is-visible) .section-title {
+    clip-path: inset(0 100% -.2em 0);
+}
+
+.section-head.reveal.is-visible .section-title {
+    clip-path: inset(0 -2% -.2em 0);
+}
+
+/* título do hero: também escrito da esquerda para a direita */
+@keyframes heroWipe {
+    from {
+        opacity: 0;
+        transform: translateX(-28px);
+        clip-path: inset(0 100% -.2em 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+        clip-path: inset(0 -2% -.2em 0);
+    }
+}
+
+.hero .hero-title.reveal {
+    animation-name: heroWipe;
+    animation-duration: 1.2s;
+}
+
+/* ---- faixa de texto no topo do rodapé ---- */
+.footer-marquee {
+    overflow: hidden;
+    margin-bottom: 56px;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.fm-row {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    font-weight: 800;
+    font-size: clamp(56px, 10vw, 150px);
+    line-height: 1.08;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(245, 238, 221, .42);
+}
+
+.fm-row+.fm-row {
+    color: rgba(245, 238, 221, .13);
+    -webkit-text-stroke: 0;
+}
+
+.fm-unit {
+    display: inline-flex;
+    align-items: center;
+    gap: .32em;
+    padding-right: .32em;
+}
+
+.fm-dot {
+    flex: none;
+    width: .15em;
+    height: .15em;
+    border-radius: 50%;
+    background: var(--warm, #E8743B);
+    box-shadow: 0 0 .35em rgba(232, 116, 59, .6);
+}
+
+@media (max-width: 768px) {
+    .footer-marquee {
+        margin-bottom: 36px;
+    }
+}
+
+
+/* =====================================================================
+   ANTES/DEPOIS — a barra e o botão ficam sempre DENTRO do quadro:
+   nos extremos (0% e 100%) eles paravam na borda e metade ficava
+   para fora, saindo pelos cantos arredondados
+   ===================================================================== */
+.compare-handle {
+    left: clamp(24px, var(--pos, 50%), calc(100% - 24px));
+}
+
+.compare-handle-line {
+    border-radius: 2px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, .35);
 }
